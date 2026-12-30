@@ -154,7 +154,7 @@
   </div>
 
   <footer>
-    HopperPay is a demo front-end for the MultiHopper transfer API (devnet). Test API key is embedded — see README.<br>
+    HopperPay is a demo front-end for the MultiHopper transfer API (mainnet). Test API key is embedded — see README.<br>
     Built by Vera Wint for the MultiHopper developer bounty.
   </footer>
 </div>
@@ -162,9 +162,9 @@
 <script type="module">
 import { VersionedTransaction, Transaction, Keypair, PublicKey, Connection } from "https://cdn.jsdelivr.net/npm/@solana/web3.js@1.95.3/+esm";
 
-const API  = "https://devnet.multihopper.com/api/v1";
-const KEY  = "mh_test_6b5f83dacc9c7b116d654b2b240315e5196f7f6aab7bf1df7f5f2a50dbc08666";
-const RPC  = "https://api.devnet.solana.com";
+const API  = "https://multihopper.com/api/v1";
+const KEY  = "mh_live_ca0f62d51f4d8f7453a731e4870efc8fdadc2cf0dbd486ba18edac228ba987df";
+const RPC  = "https://api.mainnet-beta.solana.com";
 const conn = new Connection(RPC, "confirmed");
 
 // ---------- state ----------
