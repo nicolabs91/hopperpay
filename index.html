@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HopperPay — multi-recipient payouts on Solana</title>
+<meta name="description" content="Pay up to 20 wallets from one multi-hop Solana route. Built on the MultiHopper API.">
+<style>
+  :root{
+    --bg:#0b0e14; --panel:#131826; --panel2:#1a2136; --line:#252d45;
+    --txt:#e8ecf6; --mut:#8b94ad; --acc:#14f195; --acc2:#9945ff;
+    --err:#ff5d73; --warn:#ffb454;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--txt);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;min-height:100vh}
+  .wrap{max-width:980px;margin:0 auto;padding:28px 18px 80px}
+  header{display:flex;align-items:center;gap:14px;margin-bottom:8px}
+  .logo{width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,var(--acc),var(--acc2));display:flex;align-items:center;justify-content:center;font-size:24px}
+  h1{font-size:24px;letter-spacing:-.3px}
+  .sub{color:var(--mut);margin-bottom:26px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:18px}
+  .card h2{font-size:16px;margin-bottom:14px;display:flex;align-items:center;gap:8px}
+  .step-n{background:var(--panel2);border:1px solid var(--line);color:var(--acc);width:24px;height:24px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700}
+  label{display:block;font-size:12.5px;color:var(--mut);margin:10px 0 4px}
+  input,select{width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--txt);border-radius:8px;padding:9px 11px;font-size:14px;outline:none}
+  input:focus,select:focus{border-color:var(--acc)}
+  .row{display:flex;gap:12px}.row>div{flex:1}
+  button{background:linear-gradient(135deg,var(--acc),#0bc47d);color:#04120c;border:0;border-radius:9px;padding:10px 18px;font-size:14px;font-weight:700;cursor:pointer;margin-top:14px}
+  button.secondary{background:var(--panel2);color:var(--txt);border:1px solid var(--line)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .muted{color:var(--mut);font-size:13px}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px}
+  .pill{display:inline-block;padding:2px 10px;border-radius:99px;font-size:12px;font-weight:600;border:1px solid var(--line)}
+  .pill.ok{color:var(--acc);border-color:#1d5c40;background:#0d2a1e}
+  .pill.run{color:var(--warn);border-color:#6b4a17;background:#2a1f0d}
+  .pill.err{color:var(--err);border-color:#6b2231;background:#2a0d14}
+  #log{background:#0a0d15;border:1px solid var(--line);border-radius:10px;padding:12px;max-height:280px;overflow-y:auto;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;line-height:1.7}
+  #log .t{color:var(--mut)}
+  #log .ok{color:var(--acc)}
+  #log .err{color:var(--err)}
+  .dest{display:flex;gap:8px;margin-bottom:8px;align-items:center}
+  .dest input{flex:1}
+  .dest .pct{width:90px;flex:none}
+  .dest button{margin:0;padding:6px 10px;background:var(--panel2);border:1px solid var(--line);color:var(--err)}
+  .tabs{display:flex;gap:8px;margin-bottom:14px}
+  .tabs button{margin:0;padding:7px 14px;font-size:13px;background:var(--panel2);border:1px solid var(--line);color:var(--mut)}
+  .tabs button.on{color:var(--acc);border-color:#1d5c40;background:#0d2a1e}
+  .kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-top:10px}
+  .kv>div{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+  .kv b{display:block;font-size:16px;margin-top:2px}
+  .kv span{font-size:11.5px;color:var(--mut)}
+  footer{color:var(--mut);font-size:12.5px;margin-top:30px;text-align:center}
+  a{color:var(--acc)}
+  .hide{display:none}
+  .walletbox{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">🪂</div>
+    <div>
+      <h1>HopperPay</h1>
+      <div class="sub">Pay up to 20 wallets from <b>one</b> multi-hop Solana route — powered by the <a href="https://multihopper.com" target="_blank">MultiHopper</a> API.</div>
+    </div>
+  </header>
+
+  <!-- 1. WALLET -->
+  <div class="card">
+    <h2><span class="step-n">1</span> Connect wallet</h2>
+    <div class="walletbox">
+      <button id="btnPhantom" class="secondary">👻 Connect Phantom</button>
+      <span id="walletState" class="muted">not connected</span>
+    </div>
+    <details style="margin-top:10px">
+      <summary class="muted" style="cursor:pointer">Demo / test mode: paste a base58 secret key instead</summary>
+      <label>Secret key (base58, 64 bytes)</label>
+      <input id="secretKey" type="password" placeholder="5jUSu… (devnet test key works)">
+      <p class="muted" style="margin-top:6px">Used only in your browser to sign transactions. Never sent to any server.</p>
+    </details>
+  </div>
+
+  <!-- 2. NEW TRANSFER -->
+  <div class="card">
+    <h2><span class="step-n">2</span> Create a payout</h2>
+    <div class="tabs">
+      <button id="tabSingle" class="on">Single recipient</button>
+      <button id="tabMulti">Multi-destination (split)</button>
+    </div>
+
+    <div class="row">
+      <div>
+        <label>Token</label>
+        <select id="tokenSel">
+          <option value="So11111111111111111111111111111111111111112" data-dec="9" data-sym="wSOL">wSOL (wrapped SOL) — devnet</option>
+          <option value="custom">Custom SPL mint…</option>
+        </select>
+      </div>
+      <div id="customMintBox" class="hide">
+        <label>Custom mint address</label>
+        <input id="customMint" placeholder="e.g. 4zMMC9s…">
+      </div>
+    </div>
+
+    <div class="row">
+      <div>
+        <label>Amount (whole tokens)</label>
+        <input id="amount" type="number" step="any" min="0" value="0.005">
+      </div>
+      <div>
+        <label>Hops (anonymity layers)</label>
+        <select id="hops">
+          <option>1</option><option>2</option><option selected>5</option><option>7</option><option>10</option>
+        </select>
+      </div>
+      <div>
+        <label>Arrival (seconds)</label>
+        <input id="arrival" type="number" value="300">
+      </div>
+    </div>
+
+    <div id="singleBox">
+      <label>Recipient wallet</label>
+      <input id="recipient" placeholder="Solana address">
+    </div>
+
+    <div id="multiBox" class="hide">
+      <label>Destinations (wallet + share %; shares must sum to 100%)</label>
+      <div id="destList"></div>
+      <button id="btnAddDest" class="secondary" type="button">+ Add destination</button>
+    </div>
+
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <button id="btnEstimate" class="secondary" type="button">💰 Estimate fees</button>
+      <button id="btnCreate" type="button">🚀 Create &amp; run transfer</button>
+    </div>
+
+    <div id="estimateBox" class="kv hide"></div>
+  </div>
+
+  <!-- 3. RUN -->
+  <div class="card">
+    <h2><span class="step-n">3</span> Run &amp; monitor</h2>
+    <div id="runState" class="muted">idle</div>
+    <div id="log" class="hide"></div>
+    <div id="trackBox" style="margin-top:14px">
+      <label>…or track an existing transfer by ID</label>
+      <div style="display:flex;gap:8px">
+        <input id="trackId" type="number" placeholder="e.g. 2145">
+        <button id="btnTrack" class="secondary" type="button" style="margin:0;white-space:nowrap">Track</button>
+      </div>
+      <div id="trackOut"></div>
+    </div>
+  </div>
+
+  <footer>
+    HopperPay is a demo front-end for the MultiHopper transfer API (devnet). Test API key is embedded — see README.<br>
+    Built by Vera Wint for the MultiHopper developer bounty.
+  </footer>
+</div>
+
+<script type="module">
+import { VersionedTransaction, Transaction, Keypair, PublicKey, Connection } from "https://cdn.jsdelivr.net/npm/@solana/web3.js@1.95.3/+esm";
+
+const API  = "https://devnet.multihopper.com/api/v1";
+const KEY  = "mh_test_6b5f83dacc9c7b116d654b2b240315e5196f7f6aab7bf1df7f5f2a50dbc08666";
+const RPC  = "https://api.devnet.solana.com";
+const conn = new Connection(RPC, "confirmed");
+
+// ---------- state ----------
+let walletPubkey = null;   // PublicKey | null
+let keypair      = null;   // Keypair | null (demo mode)
+let multiMode    = false;
+
+const $ = id => document.getElementById(id);
+const logEl = $("log");
+
+function log(msg, cls="") {
+  logEl.classList.remove("hide");
+  const t = new Date().toLocaleTimeString();
+  logEl.innerHTML += `<div><span class="t">[${t}]</span> <span class="${cls}">${msg}</span></div>`;
+  logEl.scrollTop = logEl.scrollHeight;
+}
+function setRun(s, cls="run") { $("runState").innerHTML = `<span class="pill ${cls}">${s}</span>`; }
+
+// ---------- base58 (minimal decode) ----------
+const B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+function b58decode(str) {
+  const map = {}; for (let i=0;i<B58.length;i++) map[B58[i]]=i;
+  let num = 0n;
+  for (const ch of str) { if (!(ch in map)) throw new Error("bad base58 char: "+ch); num = num*58n + BigInt(map[ch]); }
+  const out = [];
+  while (num > 0n) { out.push(Number(num & 0xffn)); num >>= 8n; }
+  for (const ch of str) { if (ch === "1") out.push(0); else break; }
+  return new Uint8Array(out.reverse());
+}
+
+// ---------- wallet ----------
+function getPhantom() {
+  const p = window.phantom?.solana || window.solana;
+  return (p && p.isPhantom) ? p : null;
+}
+$("btnPhantom").onclick = async () => {
+  const p = getPhantom();
+  if (!p) { alert("Phantom not found. Install it from phantom.app, or use demo mode below."); return; }
+  try {
+    const res = await p.connect();
+    walletPubkey = new PublicKey(res.publicKey ?? res.pubkey);
+    keypair = null;
+    $("walletState").textContent = "Phantom: " + walletPubkey.toBase58().slice(0,4) + "…" + walletPubkey.toBase58().slice(-4);
+    log("Phantom connected: " + walletPubkey.toBase58(), "ok");
+  } catch(e) { log("Phantom connect failed: " + e.message, "err"); }
+};
+$("secretKey").addEventListener("change", () => {
+  const v = $("secretKey").value.trim();
+  if (!v) return;
+  try {
+    keypair = Keypair.fromSecretKey(b58decode(v));
+    walletPubkey = keypair.pubkey();
+    $("walletState").textContent = "Demo key: " + walletPubkey.toBase58().slice(0,4) + "…" + walletPubkey.toBase58().slice(-4);
+    log("Demo key loaded: " + walletPubkey.toBase58(), "ok");
+  } catch(e) { log("Invalid secret key: " + e.message, "err"); }
+});
+
+// ---------- UI: tabs & destinations ----------
+$("tabSingle").onclick = () => { multiMode=false; $("tabSingle").classList.add("on"); $("tabMulti").classList.remove("on"); $("singleBox").classList.remove("hide"); $("multiBox").classList.add("hide"); };
+$("tabMulti").onclick  = () => { multiMode=true;  $("tabMulti").classList.add("on");  $("tabSingle").classList.remove("on"); $("singleBox").classList.add("hide"); $("multiBox").classList.remove("hide"); if(!$("destList").children.length) addDest(); };
+$("tokenSel").onchange = () => $("customMintBox").classList.toggle("hide", $("tokenSel").value!=="custom");
+
+function addDest(wallet="", pct="") {
+  const row = document.createElement("div");
+  row.className = "dest";
+  row.innerHTML = `<input placeholder="wallet address" value="${wallet}"><input class="pct" type="number" step="any" min="0" max="100" placeholder="%" value="${pct}"><button type="button" title="remove">✕</button>`;
+  row.querySelector("button").onclick = () => row.remove();
+  $("destList").appendChild(row);
+}
+$("btnAddDest").onclick = () => addDest();
+
+// ---------- API helper ----------
+async function api(method, path, body) {
+  const h = { "x-api-key": KEY };
+  if (body !== undefined) h["content-type"] = "application/json";
+  if (method === "POST") h["Idempotency-Key"] = crypto.randomUUID();
+  const r = await fetch(API + path, { method, headers: h, body: body!==undefined ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(()=>({}));
+  if (!r.ok) throw new Error((j.code||j.error||("HTTP "+r.status)) + ": " + (j.message||JSON.stringify(j).slice(0,200)));
+  return j;
+}
+async function rpcCall(method, params) {
+  const r = await fetch(RPC, { method:"POST", headers:{"content-type":"application/json"},
+    body: JSON.stringify({jsonrpc:"2.0",id:1,method,params}) });
+  const j = await r.json();
+  if (j.error) throw new Error("RPC " + method + ": " + JSON.stringify(j.error).slice(0,250));
+  return j.result;
+}
+
+// ---------- signing ----------
+async function signV0(b64) {
+  const raw = Uint8Array.from(atob(b64), c=>c.charCodeAt(0));
+  const tx = VersionedTransaction.deserialize(raw);
+  const p = getPhantom();
+  if (p && walletPubkey && !keypair) {
+    const signed = await p.signAndSignTransaction(tx.clone?.() ?? tx);
+    return b64encode(signed.serialize());
+  }
+  if (!keypair) throw new Error("No wallet connected");
+  // Keep server's pre-signed ephemeral sigs; fill only our slot.
+  const msgBytes = new Uint8Array(1 + tx.message.serialize().length);
+  msgBytes[0] = 0x80; msgBytes.set(tx.message.serialize(), 1);
+  const ourSig = keypair.signMessage(msgBytes);
+  const keys = tx.message.accountKeys; // PublicKey[]
+  const idx = keys.findIndex(k => k.equals(keypair.pubkey()));
+  if (idx < 0) throw new Error("our key is not a signer of this tx");
+  const sigs = tx.signatures.map(s=>s);
+  sigs[idx] = ourSig;
+  return b64encode(VersionedTransaction.populate(tx.message, sigs).serialize());
+}
+function b64encode(bytes) {
+  let s=""; for (const b of bytes) s+=String.fromCharCode(b);
+  return btoa(s);
+}
+async function signLegacy(b64) {
+  const raw = Uint8Array.from(atob(b64), c=>c.charCodeAt(0));
+  const tx = Transaction.from(raw);
+  const p = getPhantom();
+  if (p && walletPubkey && !keypair) {
+    const signed = await p.signTransaction(tx);
+    return b64encode(signed.serialize());
+  }
+  if (!keypair) throw new Error("No wallet connected");
+  tx.partialSign(keypair);
+  return b64encode(tx.serialize());
+}
+
+// ---------- broadcast + confirm ----------
+async function broadcastConfirm(b64, label) {
+  const sig = await rpcCall("sendTransaction", [b64, {encoding:"base64", skipPreflight:false, maxRetries:3}]);
+  log(label + " broadcast: " + sig.slice(0,20) + "…");
+  for (let i=0;i<24;i++) {
+    await sleep(2500);
+    const st = (await rpcCall("getSignatureStatuses", [[sig], {searchTransactionHistory:true}]))[0];
+    if (st && (st.confirmationStatus==="confirmed"||st.confirmationStatus==="finalized")) { log(label + " confirmed ✓", "ok"); return sig; }
+    if (st && st.err) throw new Error(label + " failed on-chain: " + JSON.stringify(st.err).slice(0,200));
+  }
+  log(label + " still unconfirmed after 60s — continuing", "err");
+  return sig;
+}
+const sleep = ms => new Promise(r=>setTimeout(r,ms));
+
+// ---------- estimate ----------
+$("btnEstimate").onclick = async () => {
+  try {
+    const body = collectTransferBody(true);
+    const est = await api("POST", "/transfers/estimate", body);
+    $("estimateBox").classList.remove("hide");
+    $("estimateBox").innerHTML = `
+      <div><span>Tier</span><b>${est.tier??est.pricingTier??"?"}</b></div>
+      <div><span>Percent fee</span><b>${est.percentFeeBps??0} bps</b></div>
+      <div><span>Flat fees</span><b>${est.totalFlatFeeLamports??0} lamports</b></div>
+      <div><span>≈ USD value</span><b>$${est.usdEquivalent??"?"}</b></div>`;
+  } catch(e) { log("Estimate failed: " + e.message, "err"); }
+};
+
+// ---------- collect form ----------
+function collectTransferBody(forEstimate) {
+  const sel = $("tokenSel");
+  const mint = sel.value==="custom" ? $("customMint").value.trim() : sel.value;
+  if (!mint) throw new Error("Pick a token or enter a custom mint");
+  const dec = sel.value==="custom" ? 9 : Number(sel.selectedOptions[0].dataset.dec);
+  const sym = sel.value==="custom" ? "MINT" : sel.selectedOptions[0].dataset.sym;
+  const amount = $("amount").value.trim();
+  if (!amount || Number(amount)<=0) throw new Error("Enter an amount");
+  const amountRaw = String(Math.round(Number(amount) * 10**dec));
+  const body = {
+    tokenMint: mint, amountRaw, amountTokens: amount, tokenDecimals: dec, tokenSymbol: sym,
+    hops: Number($("hops").value), arrivalSeconds: Number($("arrival").value) || 300,
+  };
+  if (!forEstimate) {
+    if (!walletPubkey) throw new Error("Connect a wallet first");
+    body.sourceOwner = walletPubkey.toBase58();
+    body.externalId = "hopperpay-" + Date.now();
+  }
+  if (multiMode) {
+    const rows = [...$("destList").children].map(r=>{
+      const w = r.children[0].value.trim(), p = Number(r.children[1].value);
+      if (!w || !(p>0)) throw new Error("Every destination needs a wallet and a % share");
+      return {wallet:w, pct:p};
+    });
+    const sum = rows.reduce((a,r)=>a+r.pct,0);
+    if (Math.abs(sum-100) > 0.01) throw new Error(`Destination shares sum to ${sum}%, need exactly 100%`);
+    if (rows.length>20) throw new Error("Max 20 destinations");
+    if (forEstimate) body.destinationCount = rows.length;
+    else {
+      let acc = 0;
+      body.destinations = rows.map((r,i)=>{
+        let share;
+        if (i===rows.length-1) share = Number(amountRaw)-acc;
+        else { share = Math.round(Number(amountRaw)*r.pct/100); acc+=share; }
+        return {wallet:r.wallet, amountRaw:String(share)};
+      });
+    }
+  } else {
+    const rec = $("recipient").value.trim();
+    if (!rec && !forEstimate) throw new Error("Enter a recipient wallet");
+    if (rec && !forEstimate) body.recipientWallet = rec;
+  }
+  return body;
+}
+
+// ---------- create & run ----------
+$("btnCreate").onclick = async () => {
+  $("btnCreate").disabled = true;
+  logEl.innerHTML = "";
+  try {
+    setRun("creating…");
+    const body = collectTransferBody(false);
+    const created = await api("POST", "/transfers", body);
+    const tr = created.transfer ?? created;
+    const id = tr.id;
+    log(`Transfer #${id} created (${tr.tokenSymbol} ${tr.amountTokens}, ${multiMode?tr.destinationCount+" destinations":"1 recipient"}, ${tr.hops} hops)`, "ok");
+    setRun("running #" + id);
+
+    const prep = await api("POST", `/transfers/${id}/prepare`, {});
+    const pt = prep.preparedTxs;
+    log("Prepared: " + Object.entries(pt).filter(([k,v])=>v&&(Array.isArray(v)?v.length:true)).map(([k,v])=>k+"×"+(Array.isArray(v)?v.length:1)).join(", "));
+
+    const sigs = {};
+    // 1) keeper funding first
+    if (pt.keeperFundingTx) {
+      const s = await broadcastConfirm(await signV0(pt.keeperFundingTx), "keeperFunding");
+      sigs.keeperFundingSignature = s;
+      await api("POST", `/transfers/${id}/confirm-broadcast`, {routeInitSignatures:[], keeperFundingSignature:s});
+      log("keeper funding recorded ✓", "ok");
+    }
+    // 2) route init
+    const routeSigs=[];
+    for (const [i,t] of (pt.routeInitTxs||[]).entries()) {
+      routeSigs.push(await broadcastConfirm(await signV0(typeof t==="string"?t:t.base64), `routeInit[${i}]`));
+      await sleep(3000);
+    }
+    if (routeSigs.length) { sigs.routeInitSignatures = routeSigs; await sleep(3000); }
+    // 3) orchestrator (legacy)
+    if (pt.orchestratorInitTx) {
+      sigs.orchestratorInitSignature = await broadcastConfirm(await signLegacy(pt.orchestratorInitTx), "orchestrator");
+      await sleep(3000);
+    }
+    // 4) session init
+    const sessSigs=[];
+    for (const [i,t] of (pt.sessionInitTxs||[]).entries()) {
+      sessSigs.push(await broadcastConfirm(await signV0(typeof t==="string"?t:t.base64), `sessionInit[${i}]`));
+    }
+    if (sessSigs.length) sigs.sessionInitSignatures = sessSigs;
+    // 5) dispersion (multi-destination)
+    const dispSigs=[];
+    for (const [i,t] of (pt.dispersionInitTxs||[]).entries()) {
+      dispSigs.push(await broadcastConfirm(await signV0(typeof t==="string"?t:t.base64), `dispersionInit[${i}]`));
+    }
+    if (dispSigs.length) sigs.dispersionInitSignatures = dispSigs;
+    // 6) final confirm
+    const conf = await api("POST", `/transfers/${id}/confirm-broadcast`, sigs);
+    log("Broadcast confirmed — transfer is live. Status: " + (conf.transfer?.status ?? conf.status ?? "?"), "ok");
+    setRun("processing #" + id);
+    poll(id);
+  } catch(e) {
+    log("ERROR: " + e.message, "err");
+    setRun("error", "err");
+  }
+  $("btnCreate").disabled = false;
+};
+
+// ---------- polling & tracking ----------
+async function poll(id) {
+  for (let i=0;i<120;i++) {
+    await sleep(8000);
+    let tr;
+    try { tr = (await api("GET", `/transfers/${id}`)).transfer ?? (await api("GET", `/transfers/${id}`)); }
+    catch(e) { log("poll error: " + e.message, "err"); continue; }
+    const prog = tr.progress ? JSON.stringify(tr.progress) : "";
+    setRun(`${tr.status}${tr.phase?" · "+tr.phase:""} #${id}`);
+    log(`#${id}: ${tr.status} ${tr.phase??""} ${prog}`);
+    if (tr.status==="completed"||tr.status==="failed") {
+      if (tr.destinations) for (const d of tr.destinations)
+        log(`  → ${d.wallet.slice(0,6)}… ${d.status}${d.payoutSignature?" "+d.payoutSignature.slice(0,16)+"…":""}`, d.status==="paid"?"ok":"");
+      setRun(tr.status.toUpperCase()+" #"+id, tr.status==="completed"?"ok":"err");
+      return;
+    }
+  }
+  setRun("polling stopped #"+id, "warn");
+}
+
+$("btnTrack").onclick = async () => {
+  const id = $("trackId").value.trim();
+  if (!id) return;
+  $("trackOut").innerHTML = '<p class="muted" style="margin-top:8px">loading…</p>';
+  try {
+    const tr = (await api("GET", `/transfers/${id}`)).transfer;
+    let html = `<div class="kv">
+      <div><span>Status</span><b>${tr.status}</b></div>
+      <div><span>Amount</span><b>${tr.amountTokens} ${tr.tokenSymbol}</b></div>
+      <div><span>Hops</span><b>${tr.hops}</b></div>
+      <div><span>Recipients</span><b>${tr.destinationCount ?? 1}</b></div></div>`;
+    if (tr.destinations) {
+      html += "<table style='width:100%;margin-top:10px;font-size:13px'><tr style='color:var(--mut)'><th align=left>wallet</th><th align=left>status</th><th align=left>payout</th></tr>" +
+        tr.destinations.map(d=>`<tr><td class=mono>${d.wallet.slice(0,10)}…</td><td>${d.status}</td><td class=mono>${d.payoutSignature?d.payoutSignature.slice(0,14)+"…":"—"}</td></tr>`).join("") + "</table>";
+    }
+    $("trackOut").innerHTML = html;
+  } catch(e) { $("trackOut").innerHTML = `<p class="muted" style="margin-top:8px;color:var(--err)">${e.message}</p>`; }
+};
+</script>
+</body>
+</html>
